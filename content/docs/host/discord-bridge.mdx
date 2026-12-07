@@ -14,16 +14,16 @@ Only the server's owner can set it up, because the bridge writes messages in oth
 
 ## Setting it up
 
-1. Open **Server settings → Discord**. On a new server with no messages yet, the first channel also offers it.
+1. Open **Server settings → Integrations → Discord**. On a new server with no messages yet, an empty channel offers it too.
 2. In the [Discord Developer Portal](https://discord.com/developers/applications), make a new application. Call it what the bot should be called.
 3. Under **Bot**, turn on **Message Content Intent**, **Server Members Intent** and **Presence Intent**. The first lets the bot read messages. The other two let Gryt list the people on your Discord server and show whether they're online.
 4. Copy the application ID and the bot token into the Discord tab and press **Connect**. Gryt checks the token with Discord before it saves it. The token stays on your server and never reaches anyone's app.
 
    Use a new app for each Gryt server. Gryt adds a short `(gryt:…)` tag to the app's description, and a second Gryt server won't connect to an app that already has one.
 5. Press **Open invite link** and add the bot to your Discord server. You need Manage Server there. The bot only asks for what it uses: reading and sending messages, threads, webhooks, managing and pinning messages, reactions, files and links, and joining and speaking in voice. It doesn't ask for Administrator.
-6. Pick which way it goes. On a server that already has messages, match the Discord channels to yours, too.
+6. Pick which way it goes. On a server that already has messages, match the Discord channels to yours too, and choose whether channels made on Discord later come over on their own.
 7. Link the people who are on both, and switch off anyone you don't want copied.
-8. Press **Start copying**. On a server that already has messages, you also choose whether to keep your name and icon or take Discord's.
+8. Press **Start copying**. On a server that already has messages the button says **Start linking**, and you also choose whether to keep your name and icon or take Discord's.
 
 | Direction | What happens |
 | --- | --- |
