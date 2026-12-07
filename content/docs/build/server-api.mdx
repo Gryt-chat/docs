@@ -192,12 +192,24 @@ server's owner.
 |--------|------|---------|
 | GET | `/management/settings` | The settings, among them `joinPolicy`, `discoverable`, `lanOpen` and `profanityMode` |
 | PATCH | `/management/settings` | The same, updated. Send only the keys you're changing |
+| GET | `/management/usage` | Counts only: `storageBytes` (`total`, `byKind`, `limit`), `members` (`total`, `active30d`) and `messagesPerDay` over the last 30 days |
 | GET | `/management/health` | `{ ok: true }` |
 
-`Authorization: Bearer <GRYT_ADMIN_TOKEN>` on all three. Requires server 1.5.0.
+`Authorization: Bearer <GRYT_ADMIN_TOKEN>` on all four. Requires server 1.5.0.
 A PATCH goes through the same apply path as a change made from a client, so it
 withdraws mDNS advertising, drops caches and writes an audit entry rather than
 only updating a row.
+
+Two settings can only be changed here, never from a client. Gryt Cloud uses them
+for a plan's limits:
+
+- `planVideoMax`: `"1080p60"`, `"720p30"` and so on, or `null` for no ceiling.
+- `planMode`: `active`, `read_only` or `paused`. `read_only` refuses sending,
+  editing, reactions, creating things and uploads, but reading, voice and
+  deleting still work. `paused` refuses every socket event except from the
+  owner. A refused chat event answers with `chat:error`, any other with
+  `server:plan_mode`, and both carry `error` set to the mode. Clients read the
+  mode from `server_info.plan_mode`.
 
 ## Socket.IO
 
@@ -303,6 +315,8 @@ server lists every conversation you're in and leaves the drawing to the client.
 | `device:approve:asked` | server → client | `{ askId, ticket }`, sent to the other devices on the same account. Check the ticket before showing anything |
 | `device:approve:deny` | client → server | `{ askId }`. "Not me" from one of your devices. Only passed on within the same account |
 | `device:approve:denied` | server → client | Sent to the device that asked, after one of your devices said no |
+| `device:approve:pending` | client → server | Answers through the acknowledgement with `[{ askId, ticket }]`: the asks on your account still waiting, while the asking device is connected and its ticket hasn't expired (10 minutes). For a device that wasn't connected when an ask came |
+| `device:approve:closed` | server → client | `{ askId }`, sent to your devices once an ask is answered: a "Not me", or the asking device publishing its key after it was approved |
 | `dm:opened` | server → client | The conversation, whether it was new or already there |
 | `dm:left` | server → client | |
 | `dm:error` | server → client | |
@@ -558,8 +572,23 @@ The phone gets a capability from the push relay at `push.gryt.chat` and hands it
 | `server:kicked`, `server:muted`, `server:deafened` | server → client |
 | `server:kick:success`, `server:ban:success`, `server:unban:success`, `server:mute:success`, `server:deafen:success` | server → client |
 | `server:bans` | server → client |
+| `server:plan_mode` | server → client |
 | `reports:list`, `reports:resolve` | client → server |
 | `reports:list`, `reports:resolved`, `report:submitted`, `report:already_reported` | server → client |
+
+### Storage
+
+For Manage server. A file deleted here loses its bytes and keeps its record,
+so its message shows it as deleted: the attachment comes back with
+`deleted: true`, its name and size, and the file itself answers 410.
+
+| Event | Direction |
+|-------|-----------|
+| `storage:overview` | client → server, answered with `storage:overview`: space used, the plan limit, the biggest channels and files |
+| `storage:files` | client → server, answered with `storage:files`: one page of files, filtered by channel, kind, uploader, name, age or size, sorted by size, date, name or uploader |
+| `storage:delete` | client → server, up to 500 file ids, answered with `storage:deleted` |
+| `storage:purge` | client → server, everything a filter matches. `dryRun: true` only counts. Answered with `storage:purge` |
+| `storage:error` | server → client |
 
 ### Administration
 
