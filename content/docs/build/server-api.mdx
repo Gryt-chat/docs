@@ -310,6 +310,7 @@ server lists every conversation you're in and leaves the drawing to the client.
 | `dm:group:add` | client → server | `{ accessToken, conversationId, targetServerUserId }` |
 | `dm:group:update` | client → server | `{ accessToken, conversationId, name?, iconFileId? }` — null clears |
 | `dm:group:leave` | client → server | `{ accessToken, conversationId }` |
+| `dm:theme:set` | client → server | `{ accessToken, conversationId, theme }`. Anyone in the conversation can set it, `null` clears it. Everyone gets the result in `dm:opened`, which carries `theme` |
 | `dm:key:publish` | client → server | `{ binding?, replace?, handover?, deviceName?, account? }` — the key binding others need to write to you. `account` is a JWS over the binding, signed by the account key your certificate names; with it, the server takes the binding without a handover. Answers through the acknowledgement with `{ ok, changed? }` or `{ ok: false, error, message }` |
 | `device:approve:ask` | client → server | `{ ticket }`. A device waiting for approval asks your other devices. The ticket is signed by the identity service |
 | `device:approve:asked` | server → client | `{ askId, ticket }`, sent to the other devices on the same account. Check the ticket before showing anything |
