@@ -305,11 +305,12 @@ server lists every conversation you're in and leaves the drawing to the client.
 | Event | Direction | Notes |
 |-------|-----------|-------|
 | `dm:open` | client → server | `{ accessToken, targetServerUserId }` |
-| `dm:list` | both | Request takes `{ accessToken }`; the answer comes back under the same name |
+| `dm:list` | both | Request takes `{ accessToken }`; the answer comes back under the same name. Each conversation carries `theme`, `theme_changed_by` and `theme_changed_at` |
 | `dm:group:create` | client → server | `{ accessToken, memberIds, name?, iconFileId? }` |
 | `dm:group:add` | client → server | `{ accessToken, conversationId, targetServerUserId }` |
 | `dm:group:update` | client → server | `{ accessToken, conversationId, name?, iconFileId? }` — null clears |
 | `dm:group:leave` | client → server | `{ accessToken, conversationId }` |
+| `dm:theme:set` | client → server | `{ accessToken, conversationId, theme }`, with `theme` as [below](#conversation-themes). Anyone in the conversation can set it, and `null` clears it. Every member's devices get the result in `dm:opened`, and a real change also posts a system line. A bad theme gets `dm:error` with `invalid_theme` |
 | `dm:key:publish` | client → server | `{ binding?, replace?, handover?, deviceName?, account? }` — the key binding others need to write to you. `account` is a JWS over the binding, signed by the account key your certificate names; with it, the server takes the binding without a handover. Answers through the acknowledgement with `{ ok, changed? }` or `{ ok: false, error, message }` |
 | `device:approve:ask` | client → server | `{ ticket }`. A device waiting for approval asks your other devices. The ticket is signed by the identity service |
 | `device:approve:asked` | server → client | `{ askId, ticket }`, sent to the other devices on the same account. Check the ticket before showing anything |
@@ -317,9 +318,47 @@ server lists every conversation you're in and leaves the drawing to the client.
 | `device:approve:denied` | server → client | Sent to the device that asked, after one of your devices said no |
 | `device:approve:pending` | client → server | Answers through the acknowledgement with `[{ askId, ticket }]`: the asks on your account still waiting, while the asking device is connected and its ticket hasn't expired (10 minutes). For a device that wasn't connected when an ask came |
 | `device:approve:closed` | server → client | `{ askId }`, sent to your devices once an ask is answered: a "Not me", or the asking device publishing its key after it was approved |
-| `dm:opened` | server → client | The conversation, whether it was new or already there |
+| `dm:opened` | server → client | The conversation, whether it was new or already there. Carries `theme`, `theme_changed_by` and `theme_changed_at` |
 | `dm:left` | server → client | |
 | `dm:error` | server → client | |
+
+#### Conversation themes
+
+A theme is a plain setting on the conversation, and everyone in it sees the
+same one. It's stored the same way for light and dark mode, and each app picks
+the look for its mode. These are the only keys:
+
+```json
+{
+  "id": "tide",
+  "sent": { "kind": "gradient", "from": "#0e7490", "to": "#1d4ed8" },
+  "received": "#123844",
+  "background": { "kind": "gradient", "from": "#04141b", "to": "#05161c" },
+  "pattern": { "id": "waves-1", "scale": 120, "opacity": 22, "fade": "top" }
+}
+```
+
+- `id` is a preset id from `@gryt/core`, or `custom`. Lowercase letters, digits and `-`, 32 at most.
+- `sent` is your own bubbles, solid or a two-stop gradient. `received` is everyone else's, one colour. Colours are `#rrggbb`.
+- `background` is `none`, solid or a gradient.
+- `pattern` is optional. Its fields are the member card's pattern fields without the `p`, with the card's ranges: `scale` 50–300, `rotate` 0–359, `opacity` 3–40, `stroke` 40–300, `seed` 0–65535, `fade` one of `none`, `top`, `bottom`, `left`, `right` or `radial`, `ink` a colour, `icon` a Phosphor name (48 at most) and `emoji` a Unicode emoji. `id` is a card pattern id.
+- The whole theme is 1024 characters of JSON at most.
+
+`theme_changed_by` is the member id of whoever last set or cleared the theme,
+and `theme_changed_at` is when, as an ISO time. Both are `null` until somebody
+changes it. The server doesn't know which device made the change, so a client
+compares the id with its own to tell "you" from somebody else.
+
+When the theme really changes, the server also posts a system line to the
+conversation, the same way it does when somebody is added to a group:
+`[@name](mention:id) changed the theme`, or `removed the theme` for `null`.
+Setting the theme the conversation already has posts nothing.
+
+The server refuses an unknown key, a bad colour or a pattern field out of
+range, and doesn't check contrast. Apps check it with `parseDmTheme` before
+they draw, and draw a pattern id they don't know as no pattern. For a preset,
+the colours stored are its dark look, so an app that doesn't know the preset
+can still draw something.
 
 ### Encrypted direct messages (MLS)
 
