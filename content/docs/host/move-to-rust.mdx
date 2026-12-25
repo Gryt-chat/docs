@@ -1,0 +1,133 @@
+---
+title: Move to the Rust server
+description: Switch a Docker Compose server to the Rust version, check it, and switch back if you want to
+icon: ArrowLeftRight
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Step, Steps } from 'fumadocs-ui/components/steps';
+
+Gryt's server, SFU and media worker also exist in Rust. You can move a server
+you already run. It keeps its address, ports, members, messages and uploads, and
+people stay signed in.
+
+<Callout type="warn" title="This is for alpha testers">
+  Voice and video only work in [GrytRS](https://github.com/Gryt-chat/grytrs/releases)
+  after the move. The normal Gryt app, the phone app and the web client can
+  still chat, but they can't join a call.
+
+  Most of the Rust code was written by AI, and nobody has done a security review
+  of it. Don't move a server you can't afford to have down.
+</Callout>
+
+This works for servers from the [Docker Compose](/docs/host/docker-compose) page.
+Servers made with the `gryt` command or from the desktop app can't be moved yet.
+
+## Move it
+
+Run these in the folder with your `docker-compose.yml`.
+
+<Steps>
+
+<Step>
+### Update what you have
+
+The move uses the newest compose file, so get that first. Your settings are in
+`.env` and stay as they are. If you've edited `docker-compose.yml` yourself, copy
+your changes over.
+
+```bash
+cp docker-compose.yml docker-compose.old.yml
+curl -Lo docker-compose.yml https://raw.githubusercontent.com/Gryt-chat/gryt/main/ops/deploy/compose/prod.yml
+docker compose pull
+docker compose up -d
+```
+
+You also need Docker Compose 2.24.4 or newer. `docker compose version` tells you.
+</Step>
+
+<Step>
+### Back it up
+
+```bash
+docker compose stop server image-worker
+docker run --rm \
+  -v gryt-prod_gryt-prod-server-data:/data:ro \
+  -v "$PWD:/out" \
+  alpine tar czf /out/gryt-before-rust.tar.gz -C /data .
+docker compose start server image-worker
+```
+
+Check that the file isn't empty with `ls -lh gryt-before-rust.tar.gz`. It holds your
+server's key, so keep it private. [Backups](/docs/host/backups) has more.
+</Step>
+
+<Step>
+### Set the address for voice
+
+The Rust SFU needs `ICE_ADVERTISE_IP` in `.env`. That's the address people reach
+your machine on. If some of them are on your own network, add the local address
+after a comma, so their voice doesn't go out and back in again.
+
+```bash
+ICE_ADVERTISE_IP=203.0.113.10,192.168.1.20
+```
+
+You don't have to open a new port. Voice uses the UDP port you already have open,
+`3478` unless you changed `ICE_UDP_MUX_PORT`.
+</Step>
+
+<Step>
+### Switch
+
+```bash
+curl -LO https://raw.githubusercontent.com/Gryt-chat/gryt/main/ops/deploy/compose/rust.yml
+docker compose -f docker-compose.yml -f rust.yml up -d
+```
+
+The server is gone for about 30 seconds, and the apps reconnect by themselves.
+
+To keep it on Rust every time you run `docker compose`, add this line to `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:rust.yml
+```
+</Step>
+
+<Step>
+### Check it
+
+```bash
+docker compose -f docker-compose.yml -f rust.yml ps
+```
+
+`server`, `sfu` and `image-worker` should all say `healthy`, with images that end in
+`-rs`. Then open the server in GrytRS, scroll through some old messages, upload a
+picture and join a voice channel with somebody.
+</Step>
+
+</Steps>
+
+## Go back
+
+Take the `COMPOSE_FILE` line out of `.env` if you added it, then:
+
+```bash
+docker compose up -d
+```
+
+Both versions use the same database and files, so what people wrote on the Rust
+server is still there. You don't need the backup for this. It's for when something
+goes wrong with the data.
+
+## What changes
+
+- The description of the default voice channel is cleared if you never changed it.
+- The Rust images don't have Node in them, so commands that run
+  `docker compose exec server node -e` don't work. For backups, stop the server and
+  copy the volume as above.
+- The Rust versions have their own version numbers. Set `SERVER_RS_VERSION`,
+  `SFU_RS_VERSION` and `IMAGE_WORKER_RS_VERSION` in `.env` to pin them.
+
+Something wrong? [Open an issue](https://github.com/Gryt-chat/grytrs/issues) and say
+which version you moved from.
