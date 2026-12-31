@@ -11,6 +11,7 @@
     "plugin-pairs",
     "---Bots and webhooks---",
     "bots",
+    "bot-api-rust",
     "bot-api",
     "mcp",
     "webhooks",
