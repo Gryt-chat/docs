@@ -179,6 +179,7 @@ Ask for the last N messages in a channel. Answered on the `message` event.
 | `prefix?` | `string` | The command prefix. Set to "" to turn the router off entirely. |
 | `helpCommand?` | `boolean` | Whether to answer `help` with a listing. On by default. |
 | `secure?` | `boolean` | Force http/https rather than guessing from the host. |
+| `expectedHost?` | `string` | The host the server's join request has to name, if a proxy in between makes it name another than `host`. |
 
 ### `parseCommand`
 
