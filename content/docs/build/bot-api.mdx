@@ -86,14 +86,14 @@ and the caller says which, because the bot may not know who sent it.
 #### `history()`
 
 ```ts
-history(conversationId: string, opts: { limit?: number; before?: string } = {}): Promise<{ messages: Message[]; threads: ThreadSummary[]; hasMore: boolean }>
+history(conversationId: string, opts: { limit?: number; before?: string; beforeMessageId?: string } = {}): Promise<{ messages: Message[]; threads: ThreadSummary[]; hasMore: boolean }>
 ```
 
-A page of a channel, oldest first. `before` is a message's ISO timestamp.
+A page of a channel, oldest first. `before` is a message's ISO timestamp, and `beforeMessageId` its id.
 #### `thread()`
 
 ```ts
-thread(conversationId: string, threadId: string, opts: { limit?: number; before?: string } = {}): Promise<{ thread: ThreadSummary | null; root: Message | null; replies: Message[]; hasMore: boolean }>
+thread(conversationId: string, threadId: string, opts: { limit?: number; before?: string; beforeMessageId?: string } = {}): Promise<{ thread: ThreadSummary | null; root: Message | null; replies: Message[]; hasMore: boolean }>
 ```
 
 A thread's root and replies, oldest first.
