@@ -119,6 +119,11 @@ bot works, survives restarts, and loses its identity the next time you rebuild
 the image.
 </Callout>
 
+The bot signs in only for the host it dialled. The server names the host the
+request came in on, which is normally what you passed as `host`. If a proxy in
+between rewrites that, set `expectedHost` to the host the server names. The
+support bot reads it from `GRYT_EXPECTED_HOST`.
+
 ## Asking for the least that works
 
 The permissions a bot declares are the list an admin has to decide about. A long
