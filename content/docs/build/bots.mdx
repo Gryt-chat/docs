@@ -4,50 +4,75 @@ description: "Writing and running a Gryt bot"
 icon: Bot
 ---
 
-`@gryt/bot` is an SDK for writing Gryt bots in TypeScript. A bot joins a server
-the way any other client does — a key it holds, a self-signed certificate, and a
-challenge-response over P-256 — so from the server's side it's a member like
-any other.
+Gryt bots are written in Rust, with the `gryt-bot` crate. A bot joins a server
+the way any other client does: a key it holds, a self-signed certificate, and a
+challenge-response over P-256. So from the server's side it's a member like any
+other.
 
-```ts
-import { GrytBot } from "@gryt/bot";
+```rust
+use gryt_bot::{CommandOptions, GrytBot, GrytBotOptions};
 
-const bot = new GrytBot({
-  host: "chat.example.com",
-  nickname: "Helper",
-  wants: ["read_messages", "send_messages"],
-  description: "Answers questions in #support",
-});
+#[tokio::main]
+async fn main() {
+    let bot = GrytBot::new(GrytBotOptions {
+        host: "chat.example.com".into(),
+        nickname: Some("Helper".into()),
+        wants: vec!["read_messages".into(), "send_messages".into()],
+        description: Some("Answers questions in #support".into()),
+        ..Default::default()
+    });
 
-bot.command("ping", async (ctx) => ctx.reply("pong"), {
-  description: "Check I am alive",
-  requires: ["send_messages"],
-});
+    bot.command(
+        "ping",
+        |ctx| async move { ctx.reply("pong").await },
+        CommandOptions { description: Some("Check I'm alive".into()), requires: vec!["send_messages".into()] },
+    );
 
-void bot.start();
+    let starting = bot.clone();
+    tokio::spawn(async move { let _ = starting.start().await; });
+    let _ = tokio::signal::ctrl_c().await;
+    bot.stop();
+}
 ```
 
 There's no bot account type, no bot token and no bot bypass. What a bot may do
 is what an admin agreed to let it do, enforced by the same checks that apply to
 a person.
 
-This page teaches the shape. [The API reference](/docs/build/bot-api) is
-everything `@gryt/bot` exports, generated from the source, and there are two bots
-to copy in
-[the SDK's `examples/`](https://github.com/Gryt-chat/bot/tree/main/examples).
+This page teaches the shape. [The Rust API](/docs/build/bot-api-rust) lists
+everything the crate exports, and there's a [support
+bot](https://github.com/Gryt-chat/grytrs/tree/main/crates/gryt-bot/examples/support-bot)
+to copy. Bots in TypeScript are covered [at the end](#javascript-and-typescript).
+
+## Add it to a project
+
+The crate isn't on crates.io yet, so add it from git. You'll want tokio too:
+
+```toml
+[dependencies]
+gryt-bot = { git = "https://github.com/Gryt-chat/grytrs" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+```
+
+Without a pin, `cargo update` pulls whatever is on main. Add `rev = "<commit>"`
+if you'd rather move when you choose to.
 
 ## How a bot gets in
 
 It knocks.
 
-1. The bot starts, knowing only the server's address. It says what it is called
+1. The bot starts, knowing only the server's address. It says what it's called
    and what it wants to be allowed to do.
 2. It's turned away, and a request is left behind.
 3. An admin opens **Server settings → Bots**, sees the ask, unticks anything
-   they would rather it didn't have, and lets it in.
+   they'd rather it didn't have, and lets it in.
 4. The approval reaches the bot without a restart. Leave it running.
 
 Nothing to configure on the server, no invite, and no restart.
+
+`start()` returns once the bot is in, so on a first run it can wait a long
+time. That's why the example above spawns it and waits for Ctrl+C instead of
+awaiting it.
 
 <Callout type="warn" title="Asking for more is a question, not a grant">
 A bot that's already in can declare more than it first asked for. It keeps
@@ -67,19 +92,76 @@ For a compose file or CI, where nobody is watching the first launch: an admin
 creates the registration first, decides everything up front, and hands over a
 single-use token.
 
-```ts
-const bot = new GrytBot({ host, botToken: process.env.GRYT_BOT_TOKEN });
+```rust
+let bot = GrytBot::new(GrytBotOptions {
+    host: "chat.example.com".into(),
+    bot_token: std::env::var("GRYT_BOT_TOKEN").ok(),
+    ..Default::default()
+});
 ```
 
 The token is shown once, when it's created. The first bot to present it becomes
-that registration; after that it stops working.
+that registration. After that it stops working.
+
+## Commands
+
+`bot.command(name, handler, options)` registers a command. The default prefix
+is `!`, and names aren't case-sensitive, so `!Ping` works too. The handler gets
+a `CommandContext`:
+
+- `ctx.message` is the message that ran it.
+- `ctx.rest` is everything after the command word, trimmed. It's an empty
+  string when there's nothing.
+- `ctx.args` is `rest` split on whitespace.
+- `ctx.reply(text)` answers in the same channel, and `ctx.react(emoji)` reacts
+  to the message.
+
+```rust
+bot.command(
+    "say",
+    |ctx| async move {
+        if ctx.rest.is_empty() {
+            return ctx.reply("Say what?").await;
+        }
+        ctx.reply(&ctx.rest).await
+    },
+    CommandOptions { description: Some("Repeat something".into()), requires: vec!["send_messages".into()] },
+);
+```
+
+Every bot answers `!help` with the commands it can run here. Set
+`help_command: false` to drop it, or `prefix: Some(String::new())` to turn
+commands off and handle messages yourself.
+
+## Events
+
+`bot.events()` gives you a channel of everything that happens: `Ready`,
+`Message`, `Members`, `Channels`, `Error`, `Waiting` and `Disconnected`. Each
+call gets its own channel. The bot's own messages never show up as `Message`.
+
+```rust
+let mut events = bot.events();
+tokio::spawn(async move {
+    while let Some(event) = events.recv().await {
+        match event {
+            Event::Waiting(message) => println!("{message}"),
+            Event::Ready(info) => println!("Joined {}. I may: {}", info.name, info.permissions.join(", ")),
+            Event::Error(err) => eprintln!("{err}"),
+            _ => {}
+        }
+    }
+});
+```
+
+Log `Error`. It's how you hear that the server refused something, and that's
+usually a permission.
 
 ## A bot isn't a person, and can't pretend to be
 
 Bots have their own identity namespace with a `BOT_` prefix, so a bot can never
 hold an id a person could hold. Every surface that shows a member shows a **BOT**
-tag beside the name — in the member list and on every message — derived from the
-identity rather than from anything the bot sends.
+tag beside the name, in the member list and on every message. It comes from the
+identity, not from anything the bot sends.
 
 People can't take bot-shaped names either: `BOT_helper` and `Bot Helper` are
 refused. Robot and Botany are fine.
@@ -87,8 +169,8 @@ refused. Robot and Botany are fine.
 ## Running one
 
 A bot is a container. The [support bot
-example](https://github.com/Gryt-chat/bot/tree/main/examples/support-bot) is a
-folder to copy, with a Dockerfile and a compose file.
+example](https://github.com/Gryt-chat/grytrs/tree/main/crates/gryt-bot/examples/support-bot)
+comes with a Dockerfile and a compose file.
 
 ```yaml
 services:
@@ -105,34 +187,37 @@ volumes:
 ```
 
 <Callout type="warn" title="The volume isn't optional">
-`gryt-bot-identity.json` **is** the bot — the id the server knows it by is
-derived from the key inside it. Keep it and the bot keeps its permissions across
-restarts and upgrades. Lose it and the server sees a stranger knocking, holding
-nothing.
+The server works out the bot's id from the key in `gryt-bot-identity.json`.
+Keep the file and the bot keeps its permissions across restarts and upgrades.
+Lose it and the server sees a stranger knocking, holding nothing.
 
 Mounting the volume isn't enough on its own. By default the bot writes the file
-to `./gryt-bot-identity.json`, next to the code, and only the bot can move it.
-`identityPath` is an option on `GrytBot`, and the SDK reads no environment
-variables of its own. The support bot passes `process.env.GRYT_IDENTITY_PATH`,
+to `./gryt-bot-identity.json`, in its working directory, and only the bot can
+move it. `identity_path` is an option on `GrytBotOptions`, and the crate reads
+no environment variables of its own. The support bot reads `GRYT_IDENTITY_PATH`,
 and its Dockerfile sets that to `/data/gryt-bot-identity.json`. Without that, a
 bot works, survives restarts, and loses its identity the next time you rebuild
 the image.
 </Callout>
 
+If you keep keys somewhere of your own, `load_identity(path)` and
+`create_identity()` hand you a `BotIdentity` to pass in as `identity`. On Unix
+only the file's owner can read the key file the crate writes.
+
 The bot signs in only for the host it dialled. The server names the host the
 request came in on, which is normally what you passed as `host`. If a proxy in
-between rewrites that, set `expectedHost` to the host the server names. The
+between rewrites that, set `expected_host` to the host the server names. The
 support bot reads it from `GRYT_EXPECTED_HOST`.
 
 ## Asking for the least that works
 
 The permissions a bot declares are the list an admin has to decide about. A long
 one is a list they can't check, and the ones they untick are the ones you find
-out about at runtime — so check before you act:
+out about at runtime. So check before you act:
 
-```ts
-if (bot.can("add_reactions")) {
-  await bot.react(conversationId, messageId, "👋");
+```rust
+if bot.can("add_reactions") {
+    bot.react(&message.conversation_id, &message.message_id, "👋")?;
 }
 ```
 
@@ -142,9 +227,50 @@ widens or narrows a bot mid-run is obeyed without a restart.
 Commands declare what they need and are **skipped rather than attempted** when
 the bot doesn't hold it, so nobody types a command and watches nothing happen:
 
-```ts
-bot.command("purge", handler, { requires: ["manage_messages"] });
+```rust
+bot.command("purge", handler, CommandOptions { requires: vec!["manage_messages".into()], ..Default::default() });
 ```
+
+Calls that need a permission check it before sending anything. If the bot
+doesn't hold it, you get an `Error` naming the permission and what the bot does
+hold.
+
+## Reading history
+
+`bot.history(channel_id, page)` returns a page of a channel, oldest message
+first. To go further back, pass the oldest message's `created_at` as `before`
+and its `message_id` as `before_message_id`, until `has_more` is false:
+
+```rust
+let mut page = Page::default();
+loop {
+    let history = bot.history(&channel_id, page).await?;
+    for message in &history.messages {
+        println!("{}: {}", message.created_at, message.text.as_deref().unwrap_or(""));
+    }
+    let Some(oldest) = history.messages.first() else { break };
+    if !history.has_more {
+        break;
+    }
+    page = Page { before: Some(oldest.created_at.clone()), before_message_id: Some(oldest.message_id.clone()), ..Default::default() };
+}
+```
+
+Send both. Two messages can share a timestamp, and the id keeps the next page
+from skipping or repeating one. `bot.thread(channel_id, thread_id, page)` pages
+through a thread the same way. Both need `read_messages`.
+
+## JavaScript and TypeScript
+
+[`@gryt/bot`](https://www.npmjs.com/package/@gryt/bot) is the TypeScript SDK. It
+stays on npm and keeps working, but new features only go into the Rust crate.
+The calls are the same under JavaScript names: `expected_host` is
+`expectedHost`, `start_thread` is `startThread`, and events come through
+`bot.on("message", ...)` instead of a channel.
+
+[The Bot API](/docs/build/bot-api) is everything `@gryt/bot` exports, generated
+from its source, and [its `examples/`](https://github.com/Gryt-chat/bot/tree/main/examples)
+has a TypeScript support bot. [`gryt-mcp`](/docs/build/mcp) still ships with it.
 
 ## For server admins
 
@@ -152,5 +278,5 @@ Whether bots may knock at all is a switch at the top of the Bots tab. Turn it
 off and the only way in is a token you hand out yourself.
 
 Approving a bot needs the *manage bots* permission, which by default only the
-owner has — approving one is granting permissions to something nobody in the
-room can vouch for. See [Roles and permissions](/docs/use/roles).
+owner has. Approving one grants permissions to something nobody in the room can
+vouch for. See [Roles and permissions](/docs/use/roles).

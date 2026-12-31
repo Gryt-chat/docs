@@ -1,0 +1,175 @@
+---
+title: Rust bot API
+description: Everything the gryt-bot crate exports
+icon: Braces
+---
+
+This is the reference for the Rust crate. [Writing a bot](/docs/build/bots)
+teaches the shape: the handshake, waiting to be approved, and what a bot does when
+an admin says no.
+
+This page is written by hand. To read the crate's own docs, run
+`cargo doc -p gryt-bot --open` in a project that depends on it. The source is in
+[`crates/gryt-bot`](https://github.com/Gryt-chat/grytrs/tree/main/crates/gryt-bot).
+
+```rust
+use gryt_bot::{GrytBot, GrytBotOptions, CommandOptions, CommandContext, Event, Page, SendOptions, SearchOptions};
+```
+
+## `GrytBotOptions`
+
+| Field | Type | |
+|---|---|---|
+| `host` | `String` | `chat.example.com` or `localhost:5001`. The scheme is optional. |
+| `nickname` | `Option<String>` | What the member list calls it. |
+| `identity_path` | `Option<PathBuf>` | Where the key lives. Defaults to `./gryt-bot-identity.json`. |
+| `identity` | `Option<BotIdentity>` | A key you loaded yourself. Wins over `identity_path`. |
+| `wants` | `Vec<String>` | The permissions it asks for. Fixed after the first run. |
+| `description` | `Option<String>` | One line, shown to the admin beside the ask. |
+| `bot_token` | `Option<String>` | A single-use token from a registration made in advance. |
+| `prefix` | `Option<String>` | The command prefix. Defaults to `!`. An empty string turns commands off. |
+| `help_command` | `bool` | Whether `help` lists the commands. On by default. |
+| `secure` | `Option<bool>` | Force `https`/`wss` on or off instead of guessing from the host. |
+| `expected_host` | `Option<String>` | The host the server's challenge has to name, when a proxy makes it differ from `host`. |
+
+It implements `Default`, so set what you need and end with `..Default::default()`.
+
+## `GrytBot`
+
+Cheap to clone. Every clone is the same bot.
+
+### Lifecycle
+
+| Call | |
+|---|---|
+| `GrytBot::new(options)` | Makes the bot. Nothing connects yet. |
+| `start().await -> Result<ServerInfo, Error>` | Connects and joins. Returns once the server says the bot is in, or on the first error. |
+| `stop()` | Disconnects and stops reconnecting. |
+| `events() -> UnboundedReceiver<Event>` | A new channel of events. Call it before `start()` so nothing is missed. |
+
+### State
+
+| Call | |
+|---|---|
+| `host() -> &str` | The host it was given. |
+| `prefix() -> &str` | The command prefix in use. |
+| `permissions() -> Vec<String>` | What the server says this bot may do. Empty until it's in. |
+| `can(permission) -> bool` | False until it's in. True for a permission the server is too old to know about. |
+| `members() -> Vec<Member>` | The last member list the server sent. |
+| `channels() -> Vec<Channel>` | The channels this bot can see. |
+| `server_info() -> Option<ServerInfo>` | The server's view of this bot. `None` until it's in. |
+
+### Commands
+
+| Call | |
+|---|---|
+| `command(name, handler, options) -> &Self` | Registers a command. Registering the same name again replaces it. |
+
+The handler is `Fn(CommandContext) -> impl Future<Output = Result<(), Error>>`.
+
+### Messages
+
+Each of these checks the permission in brackets first, and returns an `Error`
+naming it if the bot doesn't hold it.
+
+| Call | |
+|---|---|
+| `send(channel_id, text, SendOptions).await -> Result<Message, Error>` | Posts a message and returns it as the server stored it. `send_messages` |
+| `react(channel_id, message_id, emoji) -> Result<(), Error>` | Reacts to a message. `add_reactions` |
+| `delete(channel_id, message_id, own) -> Result<(), Error>` | Deletes a message. `delete_own_messages` when `own`, otherwise `manage_messages` |
+| `typing(channel_id, thread_id) -> Result<(), Error>` | Shows "typing…" for about 8 seconds. `send_messages` |
+| `stop_typing(channel_id, thread_id)` | Takes "typing…" down now. |
+| `start_thread(channel_id, root_message_id, title).await -> Result<ThreadSummary, Error>` | Starts a thread, or returns the one that's already there. `send_messages` |
+| `fetch(channel_id, limit) -> Result<(), Error>` | Asks for the last messages. They arrive as `Event::Message`. `read_messages` |
+
+`SendOptions` has `reply_to` and `thread_id`, both `Option<String>`.
+
+### Reading
+
+| Call | |
+|---|---|
+| `history(channel_id, Page).await -> Result<History, Error>` | A page of a channel, oldest first. `read_messages` |
+| `thread(channel_id, thread_id, Page).await -> Result<ThreadPage, Error>` | A thread's root and replies, oldest first. `read_messages` |
+| `search(SearchOptions).await -> Result<SearchResults, Error>` | Searches the text channels the bot can read. `read_messages` |
+
+`Page` has `limit` (50 when unset), `before` (a message's `created_at`) and
+`before_message_id`. Send both `before` fields to page back without skipping
+messages that share a timestamp.
+
+`History` has `messages`, `threads` and `has_more`. `ThreadPage` has `thread`,
+`root`, `replies` and `has_more`.
+
+`SearchOptions` has `query`, `conversation_id`, `sender_server_user_id`,
+`before`, `after` and `limit`. Set at least one of them, or the server returns
+nothing. `SearchResults` has `hits` and `total`.
+
+### The bot itself
+
+| Call | |
+|---|---|
+| `set_activity(text) -> Result<(), Error>` | The line under its name in the member list. `None` clears it. `set_activity` |
+| `set_avatar(image, filename, mime).await -> Result<String, Error>` | Uploads an avatar and returns its file id. `upload_avatar_image` |
+| `diagnostics().await -> Result<Value, Error>` | Voice rooms, latency and SFU numbers. `view_diagnostics` |
+
+### Raw socket
+
+| Call | |
+|---|---|
+| `raw_events() -> UnboundedReceiver<(String, Value)>` | Every socket event, by name, as JSON. |
+| `emit_raw(event, payload)` | Sends a socket event as is. |
+
+Fields the crate doesn't name aren't promised to stay.
+
+## `CommandContext`
+
+| | |
+|---|---|
+| `message` | The `Message` that ran the command. |
+| `rest` | Everything after the command word, trimmed. |
+| `args` | `rest` split on whitespace, without empties. |
+| `reply(text).await` | Answers in the same channel. |
+| `react(emoji)` | Reacts to the message. |
+
+`CommandOptions` has `description` (one line for `help`) and `requires` (the
+permissions the bot needs before the command is offered).
+
+## `Event`
+
+| Variant | |
+|---|---|
+| `Ready(ServerInfo)` | The bot is in. Sent once. |
+| `Message(Message)` | A new message. Never one the bot sent. |
+| `Members(Vec<Member>)` | The member list changed. |
+| `Channels(Vec<Channel>)` | The channel list changed. |
+| `Error(Error)` | Something was refused, or a command was skipped for a missing permission. Log it. |
+| `Waiting(String)` | Turned away until an admin approves it. Not an error. |
+| `Disconnected(String)` | The connection dropped, with the reason. It reconnects on its own unless the server closed it. |
+
+## Types
+
+| Type | Fields |
+|---|---|
+| `Message` | `conversation_id`, `message_id`, `sender_server_user_id`, `sender_nickname`, `text`, `attachments`, `created_at`, `edited_at`, `reply_to_message_id`, `thread_id`, `is_system`, `is_own` |
+| `Attachment` | `file_id`, `mime`, `size`, `original_name`, `width`, `height`, `has_thumbnail` |
+| `Member` | `server_user_id`, `nickname`, `role`, `status`, `avatar_file_id` |
+| `Channel` | `id`, `name`, `kind` (`text` or `voice`) |
+| `ServerInfo` | `server_id`, `name`, `description`, `permissions`, `role` |
+| `ThreadSummary` | `thread_id`, `conversation_id`, `root_message_id`, `title`, `reply_count`, `status`, `last_message_at` |
+| `SearchHit` | `conversation_id`, `message_id`, `thread_id`, `sender_server_user_id`, `sender_nickname`, `created_at`, `snippet` |
+| `Error` | `message`, and `code` when the server sent one |
+
+Timestamps are the ISO strings the server sends.
+
+## Functions
+
+| Function | |
+|---|---|
+| `load_identity(path) -> Result<BotIdentity, Error>` | Reads a key file, or writes a new one if there's none. Reads key files `@gryt/bot` wrote. |
+| `create_identity() -> (BotIdentity, PrivateJwk)` | A new key that no server has seen. |
+| `parse_command(text, prefix) -> Option<ParsedCommand>` | The command word, lowercased, and the rest. |
+| `split_args(rest) -> Vec<String>` | `rest` split on whitespace. |
+| `build_help_text(commands, prefix, can) -> String` | The listing `help` sends. |
+
+`PERMISSIONS_BEFORE_CATALOGUE` is the permission list for servers too old to
+publish their own. `can()` uses it so a missing permission on an old server isn't
+read as a refusal.
