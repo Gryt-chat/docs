@@ -6,81 +6,88 @@ icon: Scale
 
 ## The short version
 
-Gryt is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**,
-with one exception covered below. Here's what that means in plain English:
+Gryt is licensed under the **PolyForm Noncommercial License 1.0.0**, with one
+exception covered below. All the code is public, and it's free to use as long as
+you aren't making money with it.
 
 **You can:**
 
-- Use Gryt for free, for anything, including at work
-- Self-host your own Gryt instance
-- Read, study, and learn from the source code
-- Modify the code to fit your needs
-- Share your modified version with others
-- Rename it, sell it, or run it as a paid service, as long as you follow the terms below
+- Use Gryt for free with your friends, your community, your club or your school
+- Host your own Gryt server
+- Read the code and learn from it
+- Change it to fit what you need
+- Share it, changed or not, as long as the licence goes with it
 
-**You must:**
+**You need a commercial licence to:**
 
-- Share any changes you make to Gryt under the same AGPL-3.0 license
-- If you run a modified version of Gryt as a public service (e.g. a hosted platform), you must make your modified source code available to your users
-- Keep the copyright notices and license intact
+- Sell Gryt, or a version of it under another name
+- Run it as a paid service
+- Use it inside a company
+- Build it into another product
 
 **You can't:**
 
-- Take Gryt's code and make it closed-source
-- Use the Gryt name or logo for your own version. The license doesn't cover them.
+- Use the Gryt name or logo for your own version. The licence doesn't cover them.
+
+## Commercial licences
+
+If you want to use Gryt to make money, email
+[business@gryt.chat](mailto:business@gryt.chat). Say what you're building and
+roughly how many people will use it, and we'll work out a licence that fits.
 
 ## The exception: the component library
 
-`@gryt/ui` and `@gryt/ui-native` are **MIT**, not AGPL. They live together in
-[Gryt-chat/ui](https://github.com/Gryt-chat/ui), which is the only Gryt
-repository that isn't AGPL.
+`@gryt/ui` and `@gryt/ui-native` are **MIT**. They live together in
+[Gryt-chat/ui](https://github.com/Gryt-chat/ui), the only Gryt repository that
+isn't PolyForm.
 
-The reason is what they are. A component library is meant to be picked up and
-used in whatever somebody is building, including things with nothing to do with
-Gryt, and the AGPL would rule that out for most of them. Everything that makes
-up a running Gryt — the client, the server, the SFU, the identity service, the
-media worker, the CLI and `@gryt/voice` — is AGPL.
+A component library is meant to be picked up and used in whatever somebody is
+building, including things with nothing to do with Gryt. Everything else that
+makes up Gryt is PolyForm Noncommercial: the client, the server, the SFU, the
+identity service, the media worker, the CLI, `@gryt/voice` and `@gryt/bot`.
 
-## Why AGPL-3.0?
+## Why PolyForm Noncommercial?
 
-We love open source. We want everyone to be able to use, study, and improve Gryt. And if someone builds a business on top of it, what they build stays open too, so everyone gets the improvements.
+Gryt is built by one person, and a lot of it can't be found anywhere else: the
+voice engine, the video transport, the shared browser. I want anyone to be able
+to read all of it, run it and learn from it. I don't want somebody to put a new
+name on it and sell it.
 
-The AGPL-3.0 protects the project by ensuring:
-
-- **No closed-source forks** — If someone modifies Gryt and distributes it, those modifications must stay open source.
-- **No free-riding SaaS** — If someone runs a modified Gryt as a hosted service, they must share their changes. This prevents companies from taking the code, adding features behind closed doors, and competing with the community project.
-- **Patent protection** — Contributors automatically grant a patent license, so users don't have to worry about patent claims.
-
-## Commercial use
-
-You can make money with Gryt under the AGPL-3.0. Host it for others, charge for it, build a business on it. What you can't do is keep your version closed: whoever uses it gets the source.
-
-There's no commercial license that removes the AGPL-3.0 obligations, and we don't sell one. Every version of Gryt is meant to stay open.
-
-If you build on Gryt, we'd appreciate a "Based on Gryt" credit with a link to [gryt.chat](https://gryt.chat) somewhere people can see it. And if you fix or add something others could use, pull requests are welcome.
+This licence covers both. Using Gryt is free, and anyone who wants to make money
+with it talks to us first.
 
 ## Contributing
 
-When you contribute to Gryt (e.g. by submitting a pull request), your contribution is licensed under the same AGPL-3.0 terms. This keeps things simple and ensures the whole project stays under one consistent license.
+Before your first pull request can merge, you sign the
+[Contributor License Agreement](https://github.com/Gryt-chat/.github/blob/main/CLA.md).
+It lets Gryt use your contribution under its own licence and under commercial
+licences. You keep your own copyright.
 
 ## Common questions
 
-### Can I self-host Gryt for my team at work?
-
-Yes, as long as you follow the AGPL-3.0 terms. If you modify the code, you need to make those modifications available under the same license. If you're using it unmodified, you're good to go.
-
-### Can I build a product that uses Gryt?
-
-Yes, if your product is open source under the AGPL-3.0 or a compatible license. It can be commercial. It can't be closed-source.
-
-### Does this affect plugins or themes I build?
-
-It depends on how tightly integrated they are. Standalone plugins that communicate through a public API are generally fine. Code that directly modifies or extends Gryt's internals would fall under the AGPL-3.0. When in doubt, ask us.
-
 ### I just want to use Gryt with my friends. Do I need to worry about any of this?
 
-Nope. Self-host it, use it, have fun. The license only matters when you share a modified version, or run one for other people.
+No. Host a server, use it, have fun.
 
-## Full license text
+### Can I host Gryt for my team at work?
 
-The complete AGPL-3.0 license is available in the [LICENSE](https://github.com/Gryt-chat/gryt/blob/main/LICENSE) file in the repository.
+Using Gryt inside a company needs a commercial licence. Charities, schools,
+public research groups and government bodies can use it for free. The licence
+counts those as noncommercial organizations.
+
+### Can I build bots or add-ons?
+
+Yes. A bot or add-on that talks to Gryt through its API is your own code, and
+you can license it however you like. If what you're selling has `@gryt/bot` or
+any other Gryt code inside it, that part needs a commercial licence.
+
+### I'm not sure if what I'm doing counts as commercial.
+
+Email [business@gryt.chat](mailto:business@gryt.chat) and ask.
+
+## Full licence text
+
+The full licence is in the
+[LICENSE](https://github.com/Gryt-chat/gryt/blob/main/LICENSE) file in each
+repository, and on the
+[PolyForm Project's site](https://polyformproject.org/licenses/noncommercial/1.0.0).

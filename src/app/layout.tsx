@@ -24,14 +24,14 @@ export const metadata: Metadata = {
     template: '%s | Gryt',
   },
   description:
-    "Docs for Gryt, open-source voice, text and video chat you host yourself. Voice runs on Gryt's own engine, written in C, over an encrypted transport of its own.",
+    "Docs for Gryt, source-available voice, text and video chat you host yourself. Voice runs on Gryt's own engine, written in C, over an encrypted transport of its own.",
   keywords: [
     'Gryt',
     'voice chat',
     'text chat',
     'video chat',
     'self-hosted',
-    'open source',
+    'source available',
   ],
   openGraph: {
     type: 'website',

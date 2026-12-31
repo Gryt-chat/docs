@@ -8,7 +8,7 @@ export const BASE_URL =
 
 /** How Gryt is introduced to a model before it reads anything else. */
 export const SITE_SUMMARY = [
-  'Gryt is open-source voice, text and video chat you host yourself. Voice runs',
+  'Gryt is source-available voice, text and video chat you host yourself. Voice runs',
   'on its own engine, written in C, sending Opus over an encrypted transport of',
   'its own rather than WebRTC. It has desktop, web and phone apps, and each',
   'community runs its own server.',
